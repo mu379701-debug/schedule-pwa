@@ -1,7 +1,7 @@
 (function() {
   "use strict";
 
-  const VERSION = "9.0-pwa";
+  const VERSION = "9.2-pwa";
 
   const BASE_DAYS = [
     { title: "Понедельник", short: "Пн", lessons: [
@@ -114,8 +114,9 @@
   let pendingSubjects = {};
   let tempLessons = [];
   let editLessonIdx = -1;
+  let nameModalMode = "new";
 
-  const DEFAULT_SETTINGS = { theme: "dark", accent: "blue", bg: "default", snow: true, hidePast: false, swipe: true, showTodayBtn: true, animations: true, reminders: 0, vibrate: true, eventDate: "", eventName: "" };
+  const DEFAULT_SETTINGS = { theme: "dark", accent: "blue", accentCustom: "", bg: "default", snow: true, hidePast: false, swipe: true, showTodayBtn: true, animations: true, reminders: 0, vibrate: true, eventDate: "", eventName: "" };
   let settings = {};
 
   function getDefaultSettings() { return Object.assign({}, DEFAULT_SETTINGS); }
@@ -344,7 +345,20 @@
   }
 
   function promptNewCustomName() {
+    nameModalMode = "new";
+    $("nameModalTitle").textContent = "Название расписания";
+    $("nameModalSub").textContent = "Как назвать своё расписание?";
     $("customNameInput").value = APP_DATA.customScheduleName || "";
+    $("nameModal").classList.add("open");
+    setTimeout(() => $("customNameInput").focus(), 100);
+  }
+  function promptRenameCustom() {
+    if (!APP_DATA.customSchedule) { showToast("Сначала создай своё расписание", "error"); return; }
+    nameModalMode = "rename";
+    $("nameModalTitle").textContent = "Переименовать";
+    $("nameModalSub").textContent = "Новое название расписания";
+    $("customNameInput").value = APP_DATA.customScheduleName || "";
+    closeSettings();
     $("nameModal").classList.add("open");
     setTimeout(() => $("customNameInput").focus(), 100);
   }
@@ -353,11 +367,18 @@
     const name = $("customNameInput").value.trim();
     if (name.length < 2) { showToast("Название должно быть от 2 символов", "error"); return; }
     APP_DATA.customScheduleName = name;
-    if (!APP_DATA.customSchedule) APP_DATA.customSchedule = JSON.parse(JSON.stringify(BASE_DAYS));
-    persist();
-    closeNameModal();
-    selectProfile("custom");
-    setTimeout(() => showToast("Расписание «" + name + "» создано!"), 300);
+    if (nameModalMode === "new") {
+      if (!APP_DATA.customSchedule) APP_DATA.customSchedule = JSON.parse(JSON.stringify(BASE_DAYS));
+      persist();
+      closeNameModal();
+      selectProfile("custom");
+      setTimeout(() => showToast("Расписание «" + name + "» создано!"), 300);
+    } else {
+      persist();
+      closeNameModal();
+      enterApp();
+      showToast("Переименовано в «" + name + "»");
+    }
   }
 
   function selectProfile(profile) {
@@ -375,16 +396,25 @@
   }
 
   function openDayPicker() {
+    $("day-editor").classList.remove("open");
+    $("subject-picker").classList.remove("open");
     $("dpTitle").textContent = APP_DATA.customScheduleName || "Своё расписание";
     renderDayList();
     $("day-picker").classList.add("open");
   }
-  function closeDayPicker() { $("day-picker").classList.remove("open"); }
+  function closeDayPicker() {
+    $("day-picker").classList.remove("open");
+    if (currentUser) enterApp();
+  }
   function renderDayList() {
-    const list = $("dayList"); list.innerHTML = "";
+    const list = $("dayList");
+    if (!list) return;
+    list.innerHTML = "";
     days.forEach((d, i) => {
       const count = d.lessons ? d.lessons.length : 0;
-      const row = document.createElement("div"); row.className = "day-row";
+      const row = document.createElement("div");
+      row.className = "day-row";
+      row.setAttribute("data-day", i);
       const short = document.createElement("div"); short.className = "dr-short"; short.textContent = d.short;
       const info = document.createElement("div"); info.className = "dr-info";
       const title = document.createElement("div"); title.className = "dr-title"; title.textContent = d.title;
@@ -393,12 +423,14 @@
       info.appendChild(title); info.appendChild(cnt);
       const arrow = document.createElement("div"); arrow.className = "dr-arrow"; arrow.textContent = "›";
       row.appendChild(short); row.appendChild(info); row.appendChild(arrow);
-      row.addEventListener("click", () => openDayEditor(i));
+      row.onclick = function() { openDayEditor(i); };
       list.appendChild(row);
     });
   }
 
   function openDayEditor(dayIdx) {
+    if (!days[dayIdx]) { showToast("День не найден", "error"); return; }
+    $("day-picker").classList.remove("open");
     currentDayForEdit = dayIdx;
     tempLessons = JSON.parse(JSON.stringify(days[dayIdx].lessons || []));
     $("deTitle").textContent = days[dayIdx].title;
@@ -406,12 +438,15 @@
     $("day-editor").classList.add("open");
   }
   function closeDayEditor() {
-    if (tempLessons.length && JSON.stringify(tempLessons) !== JSON.stringify(days[currentDayForEdit].lessons || [])) {
+    if (currentDayForEdit >= 0 && tempLessons.length &&
+        JSON.stringify(tempLessons) !== JSON.stringify(days[currentDayForEdit].lessons || [])) {
       if (!confirm("Выйти без сохранения?")) return;
     }
     $("day-editor").classList.remove("open");
+    $("subject-picker").classList.remove("open");
     currentDayForEdit = -1;
     renderDayList();
+    if (currentUser) enterApp();
   }
   function renderDayEditor() {
     const list = $("deList"); list.innerHTML = "";
@@ -429,9 +464,9 @@
       meta.textContent = (l[1] || "—") + " · каб. " + (l[2] || "—");
       info.appendChild(name); info.appendChild(meta);
       const del = document.createElement("div"); del.className = "del"; del.textContent = "✕";
-      del.addEventListener("click", e => { e.stopPropagation(); deleteLessonAt(i); });
+      del.onclick = function(e) { e.stopPropagation(); deleteLessonAt(i); };
       row.appendChild(num); row.appendChild(info); row.appendChild(del);
-      row.addEventListener("click", () => editLessonAt(i));
+      row.onclick = function() { editLessonAt(i); };
       list.appendChild(row);
     });
   }
@@ -464,8 +499,10 @@
     APP_DATA.activeProfile = "custom";
     persist();
     showToast("Сохранено");
-    closeDayEditor();
-    render();
+    $("day-editor").classList.remove("open");
+    currentDayForEdit = -1;
+    renderDayList();
+    if (currentUser) enterApp();
   }
 
   function openSubjectPicker() { pendingSubjects = {}; renderSubjectList(); $("subject-picker").classList.add("open"); }
@@ -481,7 +518,7 @@
       const name = document.createElement("div"); name.className = "sp-name";
       name.textContent = getIcon(s) + " " + s + (existingNames[s] ? " (уже есть)" : "");
       item.appendChild(check); item.appendChild(name);
-      item.addEventListener("click", () => toggleSubject(s));
+      item.onclick = function() { toggleSubject(s); };
       list.appendChild(item);
     });
   }
@@ -504,6 +541,9 @@
   function enterApp() {
     $("auth-screen").classList.add("hidden");
     hideProfilePicker();
+    $("day-picker").classList.remove("open");
+    $("day-editor").classList.remove("open");
+    $("subject-picker").classList.remove("open");
     $("app").classList.add("visible");
     loadUserSettings();
     updateUserUI();
@@ -536,7 +576,7 @@
       opt.className = "avatar-opt" + (a === currentAvatar ? " selected" : "");
       opt.setAttribute("data-avatar", a);
       opt.textContent = a;
-      opt.addEventListener("click", () => setAvatar(a));
+      opt.onclick = function() { setAvatar(a); };
       grid.appendChild(opt);
     });
     $("avatarPicker").classList.add("open");
@@ -601,12 +641,26 @@
     const hw = APP_DATA.homework[currentUser.login] || {};
     return hw[dayIdx + "_" + lessonIdx] || "";
   }
+  function isHWDone(dayIdx, lessonIdx) {
+    if (!currentUser) return false;
+    const done = APP_DATA.homeworkDone && APP_DATA.homeworkDone[currentUser.login] || {};
+    return !!done[dayIdx + "_" + lessonIdx];
+  }
   function setHW(dayIdx, lessonIdx, text) {
     if (!currentUser) return;
     if (!APP_DATA.homework[currentUser.login]) APP_DATA.homework[currentUser.login] = {};
     const key = dayIdx + "_" + lessonIdx;
     if (text && text.trim()) APP_DATA.homework[currentUser.login][key] = text.trim();
     else delete APP_DATA.homework[currentUser.login][key];
+    persist();
+  }
+  function setHWDone(dayIdx, lessonIdx, done) {
+    if (!currentUser) return;
+    if (!APP_DATA.homeworkDone) APP_DATA.homeworkDone = {};
+    if (!APP_DATA.homeworkDone[currentUser.login]) APP_DATA.homeworkDone[currentUser.login] = {};
+    const key = dayIdx + "_" + lessonIdx;
+    if (done) APP_DATA.homeworkDone[currentUser.login][key] = true;
+    else delete APP_DATA.homeworkDone[currentUser.login][key];
     persist();
   }
   function editHW(dayIdx, lessonIdx) {
@@ -616,6 +670,7 @@
     const current = getHW(dayIdx, lessonIdx);
     $("hwSubject").textContent = getIcon(lesson[0]) + " " + lesson[0];
     const input = $("hwInput"); input.value = current || "";
+    $("hwDoneCheck").checked = isHWDone(dayIdx, lessonIdx);
     $("hwDeleteBtn").style.display = current ? "block" : "none";
     $("hwOverlay").classList.add("open"); $("hwModal").classList.add("open");
     setTimeout(() => { input.focus(); const len = input.value.length; input.setSelectionRange(len, len); }, 150);
@@ -628,11 +683,13 @@
     if (!hwContext) return;
     const text = $("hwInput").value.trim();
     setHW(hwContext.day, hwContext.lesson, text);
+    setHWDone(hwContext.day, hwContext.lesson, $("hwDoneCheck").checked);
     closeHWModal(); render(); showToast(text ? "ДЗ сохранено!" : "ДЗ удалено");
   }
   function deleteHWModal() {
     if (!hwContext) return;
     setHW(hwContext.day, hwContext.lesson, "");
+    setHWDone(hwContext.day, hwContext.lesson, false);
     closeHWModal(); render(); showToast("ДЗ удалено");
   }
 
@@ -658,6 +715,7 @@
     if (!confirm("Точно удалить? Все ДЗ и настройки будут потеряны.")) return;
     delete APP_DATA.users[currentUser.login];
     delete APP_DATA.homework[currentUser.login];
+    if (APP_DATA.homeworkDone) delete APP_DATA.homeworkDone[currentUser.login];
     APP_DATA.currentUser = null; persist(); currentUser = null;
     closeSettings();
     $("app").classList.remove("visible"); $("auth-screen").classList.remove("hidden");
@@ -668,21 +726,24 @@
     if (!currentUser) return;
     const counter = $("hwCounter");
     const hw = APP_DATA.homework[currentUser.login] || {};
-    let total = 0, done = 0;
+    const done = APP_DATA.homeworkDone && APP_DATA.homeworkDone[currentUser.login] || {};
+    let total = 0, doneCount = 0;
     days.forEach((d, dayIdx) => (d.lessons || []).forEach((l, i) => {
       if (l[1] === "—") return;
       total++;
-      if (hw[dayIdx + "_" + i]) done++;
+      if (hw[dayIdx + "_" + i]) doneCount++;
     }));
-    if (done === 0) { counter.style.display = "none"; return; }
+    if (doneCount === 0) { counter.style.display = "none"; return; }
     counter.style.display = "inline-flex";
-    counter.textContent = "📝 ДЗ: " + done + " / " + total + " записано";
+    const totalDone = Object.keys(done).length;
+    counter.textContent = "📝 ДЗ: " + doneCount + " / " + total + " записано" + (totalDone ? " · " + totalDone + " сделано" : "");
   }
 
   function renderHwToday() {
     const box = $("hwToday");
     if (!currentUser) { box.style.display = "none"; return; }
     const hw = APP_DATA.homework[currentUser.login] || {};
+    const done = APP_DATA.homeworkDone && APP_DATA.homeworkDone[currentUser.login] || {};
     const todayIdx = weekdayIndex;
     const tomorrowIdx = (todayIdx + 1) % 7;
     const items = [];
@@ -690,7 +751,7 @@
       const day = days[di]; if (!day) return;
       (day.lessons || []).forEach((l, li) => {
         const text = hw[di + "_" + li];
-        if (text) items.push({di, li, subject: l[0], text, label: order === 0 ? "Сегодня" : "Завтра"});
+        if (text) items.push({di, li, subject: l[0], text, label: order === 0 ? "Сегодня" : "Завтра", done: !!done[di + "_" + li]});
       });
     });
     if (items.length === 0) { box.style.display = "none"; return; }
@@ -698,12 +759,12 @@
     box.innerHTML = "";
     const h4 = document.createElement("h4"); h4.textContent = "📌 Сдать сегодня и завтра"; box.appendChild(h4);
     items.forEach(it => {
-      const row = document.createElement("div"); row.className = "hwt-row";
+      const row = document.createElement("div"); row.className = "hwt-row" + (it.done ? " done" : "");
       const lab = document.createElement("span"); lab.className = "hwt-subj";
       lab.textContent = it.label + ": " + getIcon(it.subject) + " " + it.subject;
       const txt = document.createElement("span"); txt.className = "hwt-text"; txt.textContent = it.text;
       row.appendChild(lab); row.appendChild(txt);
-      row.addEventListener("click", () => { index = it.di; render(); setTimeout(() => editHW(it.di, it.li), 200); });
+      row.onclick = function() { index = it.di; render(); setTimeout(() => editHW(it.di, it.li), 200); };
       box.appendChild(row);
     });
   }
@@ -735,14 +796,13 @@
     if (!currentUser) return;
     const hw = APP_DATA.homework[currentUser.login] || {};
     const results = [];
-    for (const key in hw) {
-      const text = hw[key]; if (!text) continue;
-      const [dayIdx, lessonIdx] = key.split("_").map(Number);
-      const day = days[dayIdx]; const lesson = day && day.lessons ? day.lessons[lessonIdx] : null;
-      if (!lesson) continue;
-      if ((lesson[0] + " " + text).toLowerCase().includes(q))
-        results.push({dayIdx, lessonIdx, subject: lesson[0], text, dayTitle: day.title});
-    }
+    days.forEach((day, dayIdx) => {
+      (day.lessons || []).forEach((lesson, lessonIdx) => {
+        const text = hw[dayIdx + "_" + lessonIdx] || "";
+        const hay = (lesson[0] + " " + text + " каб " + lesson[2]).toLowerCase();
+        if (hay.includes(q)) results.push({dayIdx, lessonIdx, subject: lesson[0], text, dayTitle: day.title});
+      });
+    });
     box.innerHTML = "";
     if (results.length === 0) {
       const noRes = document.createElement("div");
@@ -754,10 +814,10 @@
     results.forEach(r => {
       const item = document.createElement("div"); item.className = "search-item";
       const si = document.createElement("div"); si.className = "si-subject"; si.textContent = getIcon(r.subject) + " " + r.subject;
-      const st = document.createElement("div"); st.className = "si-text"; st.textContent = r.text;
+      const st = document.createElement("div"); st.className = "si-text"; st.textContent = r.text || "—";
       const sd = document.createElement("div"); sd.className = "si-day"; sd.textContent = r.dayTitle;
       item.appendChild(si); item.appendChild(st); item.appendChild(sd);
-      item.addEventListener("click", () => jumpToLesson(r.dayIdx, r.lessonIdx));
+      item.onclick = function() { jumpToLesson(r.dayIdx, r.lessonIdx); };
       box.appendChild(item);
     });
     box.classList.add("visible");
@@ -776,6 +836,7 @@
       login: currentUser.login,
       user: APP_DATA.users[currentUser.login],
       homework: APP_DATA.homework[currentUser.login] || {},
+      homeworkDone: (APP_DATA.homeworkDone && APP_DATA.homeworkDone[currentUser.login]) || {},
       customSchedule: APP_DATA.customSchedule,
       customScheduleName: APP_DATA.customScheduleName
     };
@@ -801,6 +862,10 @@
           if (!confirm("Импортировать бэкап? Текущие данные этого аккаунта будут заменены.")) return;
           APP_DATA.users[currentUser.login] = parsed.user;
           APP_DATA.homework[currentUser.login] = parsed.homework;
+          if (parsed.homeworkDone) {
+            if (!APP_DATA.homeworkDone) APP_DATA.homeworkDone = {};
+            APP_DATA.homeworkDone[currentUser.login] = parsed.homeworkDone;
+          }
           if (parsed.customSchedule) APP_DATA.customSchedule = parsed.customSchedule;
           if (parsed.customScheduleName) APP_DATA.customScheduleName = parsed.customScheduleName;
           persist(); loadUserSettings(); updateUserUI(); render(); syncSettingsUI();
@@ -858,17 +923,24 @@
     document.body.style.backgroundAttachment = "fixed";
   }
   function applyAccent() {
-    const colors = {
-      blue: { main: "#2868a8", light: "#8fc5ff" },
-      green: { main: "#39c99b", light: "#73F0C0" },
-      purple: { main: "#9b6bdb", light: "#c7a8ff" },
-      orange: { main: "#ff9a4a", light: "#ffc08a" }
-    };
-    const c = colors[settings.accent] || colors.blue;
-    document.documentElement.style.setProperty("--accent", c.main);
-    document.documentElement.style.setProperty("--accent-light", c.light);
+    let main, light;
+    if (settings.accent === "custom" && settings.accentCustom) {
+      main = settings.accentCustom;
+      light = main;
+    } else {
+      const colors = {
+        blue: { main: "#2868a8", light: "#8fc5ff" },
+        green: { main: "#39c99b", light: "#73F0C0" },
+        purple: { main: "#9b6bdb", light: "#c7a8ff" },
+        orange: { main: "#ff9a4a", light: "#ffc08a" }
+      };
+      const c = colors[settings.accent] || colors.blue;
+      main = c.main; light = c.light;
+    }
+    document.documentElement.style.setProperty("--accent", main);
+    document.documentElement.style.setProperty("--accent-light", light);
     document.querySelectorAll(".day-btn.active").forEach(el => {
-      el.style.background = c.main; el.style.borderColor = c.light;
+      el.style.background = main; el.style.borderColor = light;
     });
   }
 
@@ -956,7 +1028,7 @@
       const btn = document.createElement("button");
       btn.className = "day-btn" + (i === index ? " active" : "");
       btn.textContent = d.short;
-      btn.addEventListener("click", () => { index = i; render(); });
+      btn.onclick = function() { index = i; render(); };
       nav.appendChild(btn);
     });
     const list = $("list"); list.innerHTML = "";
@@ -1033,13 +1105,14 @@
       meta.textContent = lesson[1] + " · каб. " + lesson[2];
       body.appendChild(name); body.appendChild(meta);
       const hw = getHW(index, i);
+      const done = isHWDone(index, i);
       const hwBox = document.createElement("div");
-      hwBox.className = "hw-box " + (hw ? "filled" : "empty");
-      const hwIcon = document.createElement("span"); hwIcon.className = "hw-icon"; hwIcon.textContent = hw ? "📝" : "＋";
+      hwBox.className = "hw-box " + (hw ? "filled" : "empty") + (done ? " done" : "");
+      const hwIcon = document.createElement("span"); hwIcon.className = "hw-icon"; hwIcon.textContent = done ? "✅" : (hw ? "📝" : "＋");
       const hwText = document.createElement("span"); hwText.className = "hw-text";
       hwText.textContent = hw || "Добавить ДЗ";
       hwBox.appendChild(hwIcon); hwBox.appendChild(hwText);
-      hwBox.addEventListener("click", () => editHW(index, i));
+      hwBox.onclick = function() { editHW(index, i); };
       body.appendChild(hwBox);
       top.appendChild(num); top.appendChild(body);
       el.appendChild(top);
@@ -1079,72 +1152,76 @@
   }
 
   function bindEvents() {
-    $("tabLogin").addEventListener("click", () => switchAuthTab("login"));
-    $("tabRegister").addEventListener("click", () => switchAuthTab("register"));
-    $("btnLogin").addEventListener("click", doLogin);
-    $("btnRegister").addEventListener("click", doRegister);
-    $("btnLogout").addEventListener("click", doLogout);
-    $("btnSaveAccount").addEventListener("click", saveAccount);
-    $("btnDeleteAccount").addEventListener("click", deleteAccount);
+    $("tabLogin").onclick = () => switchAuthTab("login");
+    $("tabRegister").onclick = () => switchAuthTab("register");
+    $("btnLogin").onclick = doLogin;
+    $("btnRegister").onclick = doRegister;
+    $("btnLogout").onclick = doLogout;
+    $("btnSaveAccount").onclick = saveAccount;
+    $("btnDeleteAccount").onclick = deleteAccount;
 
-    $("nameCancel").addEventListener("click", closeNameModal);
-    $("nameSave").addEventListener("click", saveCustomName);
-    $("customNameInput").addEventListener("keydown", e => { if (e.key === "Enter") saveCustomName(); });
+    $("nameCancel").onclick = closeNameModal;
+    $("nameSave").onclick = saveCustomName;
+    $("customNameInput").onkeydown = e => { if (e.key === "Enter") saveCustomName(); };
 
-    $("dpBack").addEventListener("click", closeDayPicker);
-    $("deBack").addEventListener("click", closeDayEditor);
-    $("spBack").addEventListener("click", closeSubjectPicker);
-    $("deAddBtn").addEventListener("click", openSubjectPicker);
-    $("deApplyBtn").addEventListener("click", applyDayEditor);
-    $("spApplyBtn").addEventListener("click", applySubjects);
-    $("elCancel").addEventListener("click", closeEditLesson);
-    $("elSave").addEventListener("click", saveEditLesson);
-    $("resetCustomBtn").addEventListener("click", resetCustomSchedule);
+    $("dpBack").onclick = closeDayPicker;
+    $("deBack").onclick = closeDayEditor;
+    $("spBack").onclick = closeSubjectPicker;
+    $("deAddBtn").onclick = openSubjectPicker;
+    $("deApplyBtn").onclick = applyDayEditor;
+    $("spApplyBtn").onclick = applySubjects;
+    $("elCancel").onclick = closeEditLesson;
+    $("elSave").onclick = saveEditLesson;
+    $("resetCustomBtn").onclick = resetCustomSchedule;
 
-    $("gearBtn").addEventListener("click", openSettings);
-    $("modalOverlay").addEventListener("click", closeSettings);
-    $("userInfo").addEventListener("click", openAvatarPicker);
-    $("btnAvatarClose").addEventListener("click", closeAvatarPicker);
-    $("btnPhotoUpload").addEventListener("click", () => $("photoInput").click());
-    $("photoInput").addEventListener("change", handlePhotoUpload);
-    $("btnSwitchProfile").addEventListener("click", showProfilePicker);
+    $("gearBtn").onclick = openSettings;
+    $("modalOverlay").onclick = closeSettings;
+    $("userInfo").onclick = openAvatarPicker;
+    $("btnAvatarClose").onclick = closeAvatarPicker;
+    $("btnPhotoUpload").onclick = () => $("photoInput").click();
+    $("photoInput").onchange = handlePhotoUpload;
+    $("btnSwitchProfile").onclick = showProfilePicker;
+    $("btnRenameCustom").onclick = promptRenameCustom;
 
-    $("btnHWSave").addEventListener("click", saveHWModal);
-    $("btnHWCancel").addEventListener("click", closeHWModal);
-    $("hwOverlay").addEventListener("click", closeHWModal);
-    $("hwDeleteBtn").addEventListener("click", deleteHWModal);
+    $("btnHWSave").onclick = saveHWModal;
+    $("btnHWCancel").onclick = closeHWModal;
+    $("hwOverlay").onclick = closeHWModal;
+    $("hwDeleteBtn").onclick = deleteHWModal;
 
-    $("searchInput").addEventListener("input", doSearch);
-    $("searchClear").addEventListener("click", clearSearch);
+    $("searchInput").oninput = doSearch;
+    $("searchClear").onclick = clearSearch;
 
-    $("btnExport").addEventListener("click", exportData);
-    $("btnImport").addEventListener("click", importData);
+    $("btnExport").onclick = exportData;
+    $("btnImport").onclick = importData;
+    $("shareBtn").onclick = shareApp;
 
-    $("shareBtn").addEventListener("click", shareApp);
-
-    document.querySelectorAll(".theme-opt[data-theme]").forEach(el => el.addEventListener("click", () => {
+    document.querySelectorAll(".theme-opt[data-theme]").forEach(el => el.onclick = () => {
       settings.theme = el.dataset.theme; saveUserSettings(); applyTheme(); applyAllSettings(); syncSettingsUI();
-    }));
-    document.querySelectorAll(".theme-opt[data-bg]").forEach(el => el.addEventListener("click", () => {
+    });
+    document.querySelectorAll(".theme-opt[data-bg]").forEach(el => el.onclick = () => {
       settings.bg = el.dataset.bg; saveUserSettings(); applyBg(); syncSettingsUI();
-    }));
-    document.querySelectorAll(".theme-opt[data-remind]").forEach(el => el.addEventListener("click", () => {
+    });
+    document.querySelectorAll(".theme-opt[data-remind]").forEach(el => el.onclick = () => {
       settings.reminders = parseInt(el.dataset.remind, 10); saveUserSettings(); syncSettingsUI();
-    }));
-    document.querySelectorAll(".color-dot").forEach(el => el.addEventListener("click", () => {
+    });
+    document.querySelectorAll(".color-dot").forEach(el => el.onclick = () => {
       settings.accent = el.dataset.color; saveUserSettings(); applyAccent(); syncSettingsUI();
-    }));
-    $("snowToggle").addEventListener("click", () => { settings.snow = !settings.snow; saveUserSettings(); syncSettingsUI(); });
-    $("pastToggle").addEventListener("click", () => { settings.hidePast = !settings.hidePast; saveUserSettings(); applyAllSettings(); syncSettingsUI(); });
-    $("swipeToggle").addEventListener("click", () => { settings.swipe = !settings.swipe; saveUserSettings(); syncSettingsUI(); });
-    $("todayBtnToggle").addEventListener("click", () => { settings.showTodayBtn = !settings.showTodayBtn; saveUserSettings(); applyAllSettings(); syncSettingsUI(); });
-    $("animToggle").addEventListener("click", () => { settings.animations = !settings.animations; saveUserSettings(); syncSettingsUI(); });
-    $("vibrateToggle").addEventListener("click", () => { settings.vibrate = !settings.vibrate; saveUserSettings(); syncSettingsUI(); });
+    });
+    $("customAccent").oninput = () => {
+      settings.accent = "custom"; settings.accentCustom = $("customAccent").value;
+      saveUserSettings(); applyAccent(); syncSettingsUI();
+    };
+    $("snowToggle").onclick = () => { settings.snow = !settings.snow; saveUserSettings(); syncSettingsUI(); };
+    $("pastToggle").onclick = () => { settings.hidePast = !settings.hidePast; saveUserSettings(); applyAllSettings(); syncSettingsUI(); };
+    $("swipeToggle").onclick = () => { settings.swipe = !settings.swipe; saveUserSettings(); syncSettingsUI(); };
+    $("todayBtnToggle").onclick = () => { settings.showTodayBtn = !settings.showTodayBtn; saveUserSettings(); applyAllSettings(); syncSettingsUI(); };
+    $("animToggle").onclick = () => { settings.animations = !settings.animations; saveUserSettings(); syncSettingsUI(); };
+    $("vibrateToggle").onclick = () => { settings.vibrate = !settings.vibrate; saveUserSettings(); syncSettingsUI(); };
 
-    $("eventDate").addEventListener("change", () => { settings.eventDate = $("eventDate").value; saveUserSettings(); renderEventCard(); });
-    $("eventName").addEventListener("input", () => { settings.eventName = $("eventName").value; saveUserSettings(); renderEventCard(); });
+    $("eventDate").onchange = () => { settings.eventDate = $("eventDate").value; saveUserSettings(); renderEventCard(); };
+    $("eventName").oninput = () => { settings.eventName = $("eventName").value; saveUserSettings(); renderEventCard(); };
 
-    $("today-btn").addEventListener("click", () => { index = defaultIndex; render(); });
+    $("today-btn").onclick = () => { index = defaultIndex; render(); };
   }
 
   function init() {
