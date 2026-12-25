@@ -1,287 +1,320 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ru">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-    <meta charset="utf-8">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#091629">
-    <base href="/schedule-pwa/">
-    <link rel="manifest" href="manifest.json">
-    <title>Расписание</title>
-    <link rel="stylesheet" href="style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta charset="utf-8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#091629">
+<base href="/schedule-pwa/">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Расписание</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <canvas id="snow-canvas"></canvas>
-    <div id="toast-container"></div>
+<canvas id="snow-canvas"></canvas>
+<div id="toast-container"></div>
 
-    <div id="auth-screen">
-        <div class="auth-card">
-            <div class="auth-logo">📚</div>
-            <h1 class="auth-title">Расписание</h1>
-            <p class="auth-sub">Войдите или создайте аккаунт</p>
-            <div class="auth-tab">
-                <button class="auth-tab-btn active" id="tabLogin">Вход</button>
-                <button class="auth-tab-btn" id="tabRegister">Регистрация</button>
-            </div>
-            <div id="loginForm">
-                <input type="text" class="auth-input" id="loginName" placeholder="Имя и фамилия" autocomplete="username">
-                <input type="password" class="auth-input" id="loginPassword" placeholder="Пароль" autocomplete="current-password">
-                <div class="auth-error" id="loginError"></div>
-                <button class="auth-btn" id="btnLogin">Войти</button>
-            </div>
-            <div id="registerForm" style="display:none">
-                <input type="text" class="auth-input" id="regFirstName" placeholder="Имя">
-                <input type="text" class="auth-input" id="regLastName" placeholder="Фамилия">
-                <input type="password" class="auth-input" id="regPassword" placeholder="Пароль (мин. 4 символа)">
-                <input type="password" class="auth-input" id="regPassword2" placeholder="Повторите пароль">
-                <div class="auth-error" id="registerError"></div>
-                <button class="auth-btn" id="btnRegister">Создать аккаунт</button>
-            </div>
-        </div>
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">📚</div>
+    <h1 class="auth-title">Расписание</h1>
+    <p class="auth-sub">Войдите или создайте аккаунт</p>
+    <div class="auth-tab">
+      <button class="auth-tab-btn active" id="tabLogin">Вход</button>
+      <button class="auth-tab-btn" id="tabRegister">Регистрация</button>
     </div>
-
-    <div id="profile-picker">
-        <div class="pp-title">Выбери расписание</div>
-        <div class="pp-sub">Или создай своё</div>
-        <div class="pp-grid">
-            <div class="pp-card" id="ppBase">
-                <div class="icon">📘</div>
-                <div class="name">Обычный</div>
-                <div class="desc">Стандартное расписание</div>
-            </div>
-            <div class="pp-card plus" id="ppCustom">
-                <div class="icon">＋</div>
-                <div class="name">Создать</div>
-                <div class="desc">Своё расписание</div>
-            </div>
-        </div>
+    <div id="loginForm">
+      <input type="text" class="auth-input" id="loginName" placeholder="Имя и фамилия" autocomplete="username">
+      <input type="password" class="auth-input" id="loginPassword" placeholder="Пароль" autocomplete="current-password">
+      <div class="auth-error" id="loginError"></div>
+      <button class="auth-btn" id="btnLogin">Войти</button>
     </div>
-
-    <div id="day-picker">
-        <div class="dp-header">
-            <div class="dp-back" id="dpBack">←</div>
-            <div class="dp-title">Своё расписание</div>
-        </div>
-        <div class="dp-sub">Нажми на день, чтобы настроить уроки</div>
-        <div class="day-list" id="dayList"></div>
+    <div id="registerForm" style="display:none">
+      <input type="text" class="auth-input" id="regFirstName" placeholder="Имя">
+      <input type="text" class="auth-input" id="regLastName" placeholder="Фамилия">
+      <input type="password" class="auth-input" id="regPassword" placeholder="Пароль (мин. 4 символа)">
+      <input type="password" class="auth-input" id="regPassword2" placeholder="Повторите пароль">
+      <div class="auth-error" id="registerError"></div>
+      <button class="auth-btn" id="btnRegister">Создать аккаунт</button>
     </div>
+  </div>
+</div>
 
-    <div id="day-editor">
-        <div class="de-header">
-            <div class="dp-back" id="deBack">←</div>
-            <div class="dp-title" id="deTitle">Понедельник</div>
-        </div>
-        <div class="de-list" id="deList"></div>
-        <button class="de-add-btn" id="deAddBtn">＋ Добавить урок</button>
-        <button class="de-apply-btn" id="deApplyBtn">Применить</button>
+<div id="profile-picker">
+  <div class="pp-title">Выбери расписание</div>
+  <div class="pp-sub" id="ppSub">Или создай своё</div>
+  <div class="pp-grid" id="ppGrid">
+    <div class="pp-card" id="ppBase">
+      <div class="icon">📘</div>
+      <div class="name">Обычный</div>
+      <div class="desc">Стандартное расписание</div>
     </div>
-
-    <div id="subject-picker">
-        <div class="sp-header">
-            <div class="dp-back" id="spBack">←</div>
-            <div class="dp-title">Выбери предметы</div>
-        </div>
-        <div class="dp-sub" id="spSub">Отметь предметы для добавления</div>
-        <div class="sp-list" id="spList"></div>
-        <div class="sp-footer">
-            <button class="de-apply-btn" id="spApplyBtn">Применить</button>
-        </div>
+    <div class="pp-card plus" id="ppCustom">
+      <div class="icon">＋</div>
+      <div class="name">Создать</div>
+      <div class="desc">Своё расписание</div>
     </div>
+  </div>
+</div>
 
-    <div id="app">
-        <header>
-            <div class="header-top">
-                <div class="today">✦ РАСПИСАНИЕ <span class="date" id="date-display"></span> · <span id="clock">--:--</span></div>
-                <div class="header-controls">
-                    <button class="btn-today" id="today-btn">Сегодня</button>
-                </div>
-            </div>
-            <h1>Расписание</h1>
-            <div class="days-scroll-wrapper">
-                <div class="days-scroll" id="days-nav"></div>
-                <div class="week-progress"><div id="week-progress-bar" style="width:0%"></div></div>
-            </div>
-        </header>
-        <div class="content" id="content">
-            <div class="hint" id="hint">Текущий урок подсвечивается автоматически.</div>
-            <section id="status">
-                <div id="statusTitle"></div>
-                <div id="countdown"></div>
-                <div id="statusSub"></div>
-                <div class="progress"><i id="progressBar"></i></div>
-            </section>
-            <div class="hw-counter" id="hwCounter" style="display:none"></div>
-            <div class="search-bar">
-                <input type="text" id="searchInput" placeholder="🔍 Поиск по ДЗ...">
-                <button class="search-clear" id="searchClear" style="display:none">✕</button>
-            </div>
-            <div class="search-results" id="searchResults"></div>
-            <main id="list"></main>
-            <div class="footer">Расписание · PWA</div>
-        </div>
-        <div id="weekend-screen">
-            <div class="icon">🎉</div>
-            <div class="title">Выходной!</div>
-            <div class="desc">Сегодня уроков нет. Отдыхайте!</div>
-        </div>
-        <div class="gear-btn" id="gearBtn"><span class="gear-icon">⚙️</span></div>
-        <div class="modal-overlay" id="modalOverlay"></div>
-        <div class="modal" id="modal">
-            <div class="modal-handle"></div>
-            <h2>⚙️ Настройки</h2>
-            <div class="user-info" id="userInfo">
-                <div class="user-avatar" id="userAvatar">?</div>
-                <div>
-                    <div class="user-name" id="userName">Пользователь</div>
-                    <div class="user-status">Нажми, чтобы сменить аватар</div>
-                </div>
-                <div class="user-edit-hint">✏️</div>
-            </div>
-            <div class="setting-group">
-                <h3>Расписание</h3>
-                <div class="setting-row">
-                    <div><div class="setting-label">Сменить расписание</div><div class="setting-desc">Обычное или своё</div></div>
-                    <div class="setting-control"><button class="theme-opt" id="btnSwitchProfile">🔄 Сменить</button></div>
-                </div>
-            </div>
-            <div class="setting-group">
-                <h3>Аккаунт</h3>
-                <div class="account-form">
-                    <input type="text" id="accFirstName" placeholder="Имя">
-                    <input type="text" id="accLastName" placeholder="Фамилия">
-                    <input type="password" id="accOldPwd" placeholder="Текущий пароль">
-                    <input type="password" id="accNewPwd" placeholder="Новый пароль (пусто — не менять)">
-                    <button class="account-save" id="btnSaveAccount">Сохранить изменения</button>
-                    <button class="account-danger" id="btnDeleteAccount">Удалить аккаунт</button>
-                </div>
-            </div>
-            <div class="setting-group">
-                <h3>Внешний вид</h3>
-                <div class="setting-row">
-                    <div><div class="setting-label">Тема</div><div class="setting-desc">Оформление</div></div>
-                    <div class="setting-control theme-options">
-                        <div class="theme-opt" data-theme="dark">Тёмная</div>
-                        <div class="theme-opt" data-theme="light">Светлая</div>
-                        <div class="theme-opt" data-theme="auto">Авто</div>
-                    </div>
-                </div>
-                <div class="setting-row">
-                    <div><div class="setting-label">Цвет акцента</div><div class="setting-desc">Кнопки, подсветка</div></div>
-                    <div class="setting-control color-options">
-                        <div class="color-dot blue" data-color="blue"></div>
-                        <div class="color-dot green" data-color="green"></div>
-                        <div class="color-dot purple" data-color="purple"></div>
-                        <div class="color-dot orange" data-color="orange"></div>
-                    </div>
-                </div>
-                <div class="setting-row">
-                    <div><div class="setting-label">Фон</div><div class="setting-desc">Градиент</div></div>
-                    <div class="setting-control theme-options">
-                        <div class="theme-opt" data-bg="default">Стандарт</div>
-                        <div class="theme-opt" data-bg="space">Космос</div>
-                        <div class="theme-opt" data-bg="sunset">Закат</div>
-                        <div class="theme-opt" data-bg="forest">Лес</div>
-                    </div>
-                </div>
-                <div class="setting-row">
-                    <div><div class="setting-label">❄️ Снег</div><div class="setting-desc">Анимация</div></div>
-                    <div class="setting-control"><div class="toggle on" id="snowToggle"></div></div>
-                </div>
-                <div class="setting-row">
-                    <div><div class="setting-label">Скрывать прошедшие</div><div class="setting-desc">Не показывать прошедшие</div></div>
-                    <div class="setting-control"><div class="toggle" id="pastToggle"></div></div>
-                </div>
-            </div>
-            <div class="setting-group">
-                <h3>Поведение</h3>
-                <div class="setting-row">
-                    <div><div class="setting-label">Свайпы</div><div class="setting-desc">Листать дни пальцем</div></div>
-                    <div class="setting-control"><div class="toggle on" id="swipeToggle"></div></div>
-                </div>
-                <div class="setting-row">
-                    <div><div class="setting-label">Кнопка «Сегодня»</div><div class="setting-desc">Быстрый возврат</div></div>
-                    <div class="setting-control"><div class="toggle on" id="todayBtnToggle"></div></div>
-                </div>
-                <div class="setting-row">
-                    <div><div class="setting-label">Анимации</div><div class="setting-desc">Плавные переходы</div></div>
-                    <div class="setting-control"><div class="toggle on" id="animToggle"></div></div>
-                </div>
-            </div>
-            <div class="setting-group">
-                <h3>Уведомления</h3>
-                <div class="setting-row">
-                    <div><div class="setting-label">Напоминание</div><div class="setting-desc">За сколько минут до конца урока?</div></div>
-                    <div class="setting-control theme-options">
-                        <div class="theme-opt" data-remind="0">Выкл</div>
-                        <div class="theme-opt" data-remind="2">2 мин</div>
-                        <div class="theme-opt" data-remind="5">5 мин</div>
-                        <div class="theme-opt" data-remind="10">10 мин</div>
-                    </div>
-                </div>
-                <div class="setting-row">
-                    <div><div class="setting-label">Вибрация</div><div class="setting-desc">При напоминании</div></div>
-                    <div class="setting-control"><div class="toggle on" id="vibrateToggle"></div></div>
-                </div>
-            </div>
-            <div class="setting-group">
-                <h3>Данные</h3>
-                <div class="setting-row">
-                    <div><div class="setting-label">Экспорт</div><div class="setting-desc">Скачать бэкап ДЗ и настроек</div></div>
-                    <div class="setting-control"><button class="theme-opt" id="btnExport">📥 Скачать</button></div>
-                </div>
-                <div class="setting-row">
-                    <div><div class="setting-label">Импорт</div><div class="setting-desc">Загрузить бэкап</div></div>
-                    <div class="setting-control"><button class="theme-opt" id="btnImport">📤 Загрузить</button></div>
-                </div>
-            </div>
-            <button class="logout-btn" id="btnLogout">🚪 Выйти из аккаунта</button>
-        </div>
-        <div class="avatar-picker" id="avatarPicker">
-            <h3>Выбери аватар</h3>
-            <div style="margin-bottom:16px">
-                <button class="account-save" style="width:100%" id="btnPhotoUpload">📷 Загрузить фото</button>
-                <input type="file" id="photoInput" accept="image/*" style="display:none">
-            </div>
-            <div class="avatar-grid" id="avatarGrid"></div>
-            <button class="logout-btn" style="background:rgba(40,104,168,.15);border-color:rgba(40,104,168,.4);color:#8fc5ff" id="btnAvatarClose">Закрыть</button>
-        </div>
-        <div class="modal-overlay" id="hwOverlay" style="z-index:400"></div>
-        <div class="hw-modal" id="hwModal">
-            <div class="modal-handle"></div>
-            <h3>📝 Домашнее задание</h3>
-            <p class="hw-subject" id="hwSubject"></p>
-            <textarea id="hwInput" placeholder="Например: параграф 12, упражнения 1–5..."></textarea>
-            <div class="hw-modal-btns">
-                <button class="hw-cancel" id="btnHWCancel">Отмена</button>
-                <button class="hw-save" id="btnHWSave">Сохранить</button>
-            </div>
-            <button class="hw-delete" id="hwDeleteBtn" style="display:none">Удалить ДЗ</button>
-        </div>
+<div id="nameModal" class="el-modal">
+  <div class="el-card">
+    <h3>Название расписания</h3>
+    <div class="sub">Как назвать своё расписание?</div>
+    <div class="el-field">
+      <label>Название</label>
+      <input type="text" id="customNameInput" placeholder="Например: Моё расписание" maxlength="40">
     </div>
-
-    <div id="editLessonModal">
-        <div class="el-card">
-            <h3>✏️ Редактировать урок</h3>
-            <div class="sub" id="elSub"></div>
-            <div class="el-field">
-                <label>Название</label>
-                <input type="text" id="elName" placeholder="Алгебра">
-            </div>
-            <div class="el-field">
-                <label>Время (например 13:30–14:10)</label>
-                <input type="text" id="elTime" placeholder="13:30–14:10">
-            </div>
-            <div class="el-field">
-                <label>Кабинет</label>
-                <input type="text" id="elRoom" placeholder="0.6">
-            </div>
-            <div class="el-btns">
-                <button class="el-cancel" id="elCancel">Отмена</button>
-                <button class="el-save" id="elSave">Сохранить</button>
-            </div>
-        </div>
+    <div class="el-btns">
+      <button class="el-cancel" id="nameCancel">Отмена</button>
+      <button class="el-save" id="nameSave">Сохранить</button>
     </div>
+  </div>
+</div>
 
-    <script src="app.js"></script>
+<div id="day-picker">
+  <div class="dp-header">
+    <div class="dp-back" id="dpBack">←</div>
+    <div class="dp-title" id="dpTitle">Своё расписание</div>
+  </div>
+  <div class="dp-sub">Нажми на день, чтобы настроить уроки</div>
+  <div class="day-list" id="dayList"></div>
+  <button class="de-add-btn" id="resetCustomBtn" style="margin-top:12px">↺ Сбросить к обычному</button>
+</div>
+
+<div id="day-editor">
+  <div class="de-header">
+    <div class="dp-back" id="deBack">←</div>
+    <div class="dp-title" id="deTitle">Понедельник</div>
+  </div>
+  <div class="de-list" id="deList"></div>
+  <button class="de-add-btn" id="deAddBtn">＋ Добавить урок</button>
+  <button class="de-apply-btn" id="deApplyBtn">Применить</button>
+</div>
+
+<div id="subject-picker">
+  <div class="sp-header">
+    <div class="dp-back" id="spBack">←</div>
+    <div class="dp-title">Выбери предметы</div>
+  </div>
+  <div class="dp-sub" id="spSub">Отметь предметы для добавления</div>
+  <div class="sp-list" id="spList"></div>
+  <div class="sp-footer">
+    <button class="de-apply-btn" id="spApplyBtn">Применить</button>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <div class="header-top">
+      <div class="today">✦ <span id="appTitle">РАСПИСАНИЕ</span> <span class="date" id="date-display"></span> · <span id="clock">--:--</span></div>
+      <div class="header-controls">
+        <button class="btn-today" id="today-btn">Сегодня</button>
+        <button class="btn-share" id="shareBtn" title="Поделиться">🔗</button>
+      </div>
+    </div>
+    <h1 id="appHeading">Расписание</h1>
+    <div class="days-scroll-wrapper">
+      <div class="days-scroll" id="days-nav"></div>
+      <div class="week-progress"><div id="week-progress-bar" style="width:0%"></div></div>
+    </div>
+  </header>
+  <div class="content" id="content">
+    <div class="hint" id="hint">Текущий урок подсвечивается автоматически.</div>
+    <section id="status">
+      <div id="statusTitle"></div>
+      <div id="countdown"></div>
+      <div id="statusSub"></div>
+      <div class="progress"><i id="progressBar"></i></div>
+    </section>
+    <div class="event-card" id="eventCard" style="display:none"></div>
+    <div class="hw-today" id="hwToday" style="display:none"></div>
+    <div class="hw-counter" id="hwCounter" style="display:none"></div>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="🔍 Поиск по ДЗ...">
+      <button class="search-clear" id="searchClear" style="display:none">✕</button>
+    </div>
+    <div class="search-results" id="searchResults"></div>
+    <main id="list"></main>
+    <div class="footer">Расписание · PWA</div>
+  </div>
+  <div id="weekend-screen">
+    <div class="icon">🎉</div>
+    <div class="title">Выходной!</div>
+    <div class="desc">Сегодня уроков нет. Отдыхайте!</div>
+  </div>
+  <div class="gear-btn" id="gearBtn"><span class="gear-icon">⚙️</span></div>
+  <div class="modal-overlay" id="modalOverlay"></div>
+  <div class="modal" id="modal">
+    <div class="modal-handle"></div>
+    <h2>⚙️ Настройки</h2>
+    <div class="user-info" id="userInfo">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <div>
+        <div class="user-name" id="userName">Пользователь</div>
+        <div class="user-status">Нажми, чтобы сменить аватар</div>
+      </div>
+      <div class="user-edit-hint">✏️</div>
+    </div>
+    <div class="setting-group">
+      <h3>Расписание</h3>
+      <div class="setting-row">
+        <div><div class="setting-label">Сменить расписание</div><div class="setting-desc">Обычное или своё</div></div>
+        <div class="setting-control"><button class="theme-opt" id="btnSwitchProfile">🔄 Сменить</button></div>
+      </div>
+    </div>
+    <div class="setting-group">
+      <h3>Аккаунт</h3>
+      <div class="account-form">
+        <input type="text" id="accFirstName" placeholder="Имя">
+        <input type="text" id="accLastName" placeholder="Фамилия">
+        <input type="password" id="accOldPwd" placeholder="Текущий пароль">
+        <input type="password" id="accNewPwd" placeholder="Новый пароль (пусто — не менять)">
+        <button class="account-save" id="btnSaveAccount">Сохранить изменения</button>
+        <button class="account-danger" id="btnDeleteAccount">Удалить аккаунт</button>
+      </div>
+    </div>
+    <div class="setting-group">
+      <h3>Внешний вид</h3>
+      <div class="setting-row">
+        <div><div class="setting-label">Тема</div><div class="setting-desc">Оформление</div></div>
+        <div class="setting-control theme-options">
+          <div class="theme-opt" data-theme="dark">Тёмная</div>
+          <div class="theme-opt" data-theme="light">Светлая</div>
+          <div class="theme-opt" data-theme="auto">Авто</div>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Цвет акцента</div><div class="setting-desc">Кнопки, подсветка</div></div>
+        <div class="setting-control color-options">
+          <div class="color-dot blue" data-color="blue"></div>
+          <div class="color-dot green" data-color="green"></div>
+          <div class="color-dot purple" data-color="purple"></div>
+          <div class="color-dot orange" data-color="orange"></div>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Фон</div><div class="setting-desc">Градиент</div></div>
+        <div class="setting-control theme-options">
+          <div class="theme-opt" data-bg="default">Стандарт</div>
+          <div class="theme-opt" data-bg="space">Космос</div>
+          <div class="theme-opt" data-bg="sunset">Закат</div>
+          <div class="theme-opt" data-bg="forest">Лес</div>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">❄️ Снег</div><div class="setting-desc">Анимация</div></div>
+        <div class="setting-control"><div class="toggle on" id="snowToggle"></div></div>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Скрывать прошедшие</div><div class="setting-desc">Не показывать прошедшие</div></div>
+        <div class="setting-control"><div class="toggle" id="pastToggle"></div></div>
+      </div>
+    </div>
+    <div class="setting-group">
+      <h3>Событие</h3>
+      <div class="setting-row">
+        <div><div class="setting-label">Дата события</div><div class="setting-desc">До каникул / экзамена</div></div>
+        <div class="setting-control"><input type="date" id="eventDate" class="event-date-input"></div>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Название</div><div class="setting-desc">Например «Каникулы»</div></div>
+        <div class="setting-control"><input type="text" id="eventName" class="event-name-input" placeholder="Каникулы" maxlength="30"></div>
+      </div>
+    </div>
+    <div class="setting-group">
+      <h3>Поведение</h3>
+      <div class="setting-row">
+        <div><div class="setting-label">Свайпы</div><div class="setting-desc">Листать дни пальцем</div></div>
+        <div class="setting-control"><div class="toggle on" id="swipeToggle"></div></div>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Кнопка «Сегодня»</div><div class="setting-desc">Быстрый возврат</div></div>
+        <div class="setting-control"><div class="toggle on" id="todayBtnToggle"></div></div>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Анимации</div><div class="setting-desc">Плавные переходы</div></div>
+        <div class="setting-control"><div class="toggle on" id="animToggle"></div></div>
+      </div>
+    </div>
+    <div class="setting-group">
+      <h3>Уведомления</h3>
+      <div class="setting-row">
+        <div><div class="setting-label">Напоминание</div><div class="setting-desc">За сколько минут до конца урока?</div></div>
+        <div class="setting-control theme-options">
+          <div class="theme-opt" data-remind="0">Выкл</div>
+          <div class="theme-opt" data-remind="2">2 мин</div>
+          <div class="theme-opt" data-remind="5">5 мин</div>
+          <div class="theme-opt" data-remind="10">10 мин</div>
+        </div>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Вибрация</div><div class="setting-desc">При напоминании</div></div>
+        <div class="setting-control"><div class="toggle on" id="vibrateToggle"></div></div>
+      </div>
+    </div>
+    <div class="setting-group">
+      <h3>Данные</h3>
+      <div class="setting-row">
+        <div><div class="setting-label">Экспорт</div><div class="setting-desc">Скачать бэкап ДЗ и настроек</div></div>
+        <div class="setting-control"><button class="theme-opt" id="btnExport">📥 Скачать</button></div>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-label">Импорт</div><div class="setting-desc">Загрузить бэкап</div></div>
+        <div class="setting-control"><button class="theme-opt" id="btnImport">📤 Загрузить</button></div>
+      </div>
+    </div>
+    <button class="logout-btn" id="btnLogout">🚪 Выйти из аккаунта</button>
+  </div>
+  <div class="avatar-picker" id="avatarPicker">
+    <h3>Выбери аватар</h3>
+    <div style="margin-bottom:16px">
+      <button class="account-save" style="width:100%" id="btnPhotoUpload">📷 Загрузить фото</button>
+      <input type="file" id="photoInput" accept="image/*" style="display:none">
+    </div>
+    <div class="avatar-grid" id="avatarGrid"></div>
+    <button class="logout-btn" style="background:rgba(40,104,168,.15);border-color:rgba(40,104,168,.4);color:#8fc5ff" id="btnAvatarClose">Закрыть</button>
+  </div>
+  <div class="modal-overlay" id="hwOverlay" style="z-index:400"></div>
+  <div class="hw-modal" id="hwModal">
+    <div class="modal-handle"></div>
+    <h3>📝 Домашнее задание</h3>
+    <p class="hw-subject" id="hwSubject"></p>
+    <textarea id="hwInput" placeholder="Например: параграф 12, упражнения 1–5..."></textarea>
+    <div class="hw-modal-btns">
+      <button class="hw-cancel" id="btnHWCancel">Отмена</button>
+      <button class="hw-save" id="btnHWSave">Сохранить</button>
+    </div>
+    <button class="hw-delete" id="hwDeleteBtn" style="display:none">Удалить ДЗ</button>
+  </div>
+</div>
+
+<div id="editLessonModal" class="el-modal">
+  <div class="el-card">
+    <h3>✏️ Редактировать урок</h3>
+    <div class="sub" id="elSub"></div>
+    <div class="el-field">
+      <label>Название</label>
+      <input type="text" id="elName" placeholder="Алгебра">
+    </div>
+    <div class="el-field">
+      <label>Время (например 13:30–14:10)</label>
+      <input type="text" id="elTime" placeholder="13:30–14:10">
+    </div>
+    <div class="el-field">
+      <label>Кабинет</label>
+      <input type="text" id="elRoom" placeholder="0.6">
+    </div>
+    <div class="el-btns">
+      <button class="el-cancel" id="elCancel">Отмена</button>
+      <button class="el-save" id="elSave">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
 </body>
 </html>
