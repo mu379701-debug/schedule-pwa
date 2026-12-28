@@ -1,7 +1,7 @@
 (function() {
   "use strict";
 
-  const VERSION = "9.2-pwa";
+  const VERSION = "9.5-pwa";
 
   const BASE_DAYS = [
     { title: "Понедельник", short: "Пн", lessons: [
@@ -78,7 +78,8 @@
     "разговоры": "#7a8fd4", "горизонты": "#7a8fd4"
   };
 
-  function getSubjectColor(subject) {
+  function getSubjectColor(subject, custom) {
+    if (custom) return custom;
     const s = subject.toLowerCase();
     for (const k in SUBJECT_COLORS) if (s.includes(k)) return SUBJECT_COLORS[k];
     return "#5a8fd0";
@@ -89,17 +90,18 @@
   function loadAppData() {
     try {
       const raw = localStorage.getItem(LS_KEY);
-      if (!raw) return { users: {}, currentUser: null, homework: {}, customSchedule: null, customScheduleName: "", activeProfile: "base" };
+      if (!raw) return { users: {}, currentUser: null, homework: {}, homeworkDone: {}, customSchedule: null, customScheduleName: "", activeProfile: "base" };
       const data = JSON.parse(raw);
       if (!data.users) data.users = {};
       if (!data.homework) data.homework = {};
+      if (!data.homeworkDone) data.homeworkDone = {};
       if (!("currentUser" in data)) data.currentUser = null;
       if (!data.customSchedule) data.customSchedule = null;
       if (!("customScheduleName" in data)) data.customScheduleName = "";
       if (!data.activeProfile) data.activeProfile = "base";
       return data;
     } catch(e) {
-      return { users: {}, currentUser: null, homework: {}, customSchedule: null, customScheduleName: "", activeProfile: "base" };
+      return { users: {}, currentUser: null, homework: {}, homeworkDone: {}, customSchedule: null, customScheduleName: "", activeProfile: "base" };
     }
   }
   function saveAppData(data) {
@@ -262,6 +264,7 @@
     };
     APP_DATA.currentUser = login;
     if (!APP_DATA.homework[login]) APP_DATA.homework[login] = {};
+    if (!APP_DATA.homeworkDone[login]) APP_DATA.homeworkDone[login] = {};
     persist();
     currentUser = { login, firstName: fn, lastName: ln };
     enterApp();
@@ -280,6 +283,7 @@
     if (user.password !== hashPassword(pwd)) { err.textContent = "Неверный пароль"; return; }
     APP_DATA.currentUser = login;
     if (!APP_DATA.homework[login]) APP_DATA.homework[login] = {};
+    if (!APP_DATA.homeworkDone[login]) APP_DATA.homeworkDone[login] = {};
     persist();
     currentUser = { login, firstName: user.firstName, lastName: user.lastName };
     enterApp();
@@ -414,7 +418,7 @@
       const count = d.lessons ? d.lessons.length : 0;
       const row = document.createElement("div");
       row.className = "day-row";
-      row.setAttribute("data-day", i);
+      row.style.animationDelay = (i * 0.04) + "s";
       const short = document.createElement("div"); short.className = "dr-short"; short.textContent = d.short;
       const info = document.createElement("div"); info.className = "dr-info";
       const title = document.createElement("div"); title.className = "dr-title"; title.textContent = d.title;
@@ -457,6 +461,7 @@
     }
     tempLessons.forEach((l, i) => {
       const row = document.createElement("div"); row.className = "de-lesson";
+      row.style.animationDelay = (i * 0.04) + "s";
       const num = document.createElement("div"); num.className = "num"; num.textContent = (i + 1) + ".";
       const info = document.createElement("div"); info.className = "info";
       const name = document.createElement("div"); name.className = "name"; name.textContent = getIcon(l[0]) + " " + l[0];
@@ -475,6 +480,7 @@
     editLessonIdx = i;
     const l = tempLessons[i];
     $("elName").value = l[0] || ""; $("elTime").value = l[1] || ""; $("elRoom").value = l[2] || "";
+    $("elColor").value = l[4] || getSubjectColor(l[0]);
     $("elSub").textContent = "Урок " + (i + 1);
     $("editLessonModal").classList.add("open");
   }
@@ -484,11 +490,12 @@
     const name = $("elName").value.trim();
     const time = $("elTime").value.trim();
     const room = $("elRoom").value.trim();
+    const color = $("elColor").value;
     if (!name) { showToast("Введи название", "error"); return; }
     if (time && time !== "—" && !isValidTimeRange(time)) {
       showToast("Неверное время. Формат: 13:30–14:10", "error"); return;
     }
-    tempLessons[editLessonIdx] = [name, time || "—", room || "—", editLessonIdx + 1];
+    tempLessons[editLessonIdx] = [name, time || "—", room || "—", editLessonIdx + 1, color];
     closeEditLesson(); renderDayEditor();
   }
   function applyDayEditor() {
@@ -618,7 +625,8 @@
   }
 
   function handlePhotoUpload(e) {
-    const file = e.target.files[0]; if (!file) return;
+    const file = e.target.files && e.target.files[0]; if (!file) return;
+    if (!currentUser) return;
     const reader = new FileReader();
     reader.onload = ev => {
       const img = new Image();
@@ -629,11 +637,17 @@
         const min = Math.min(img.width, img.height);
         ctx.drawImage(img, (img.width - min)/2, (img.height - min)/2, min, min, 0, 0, size, size);
         APP_DATA.users[currentUser.login].avatar = canvas.toDataURL("image/jpeg", 0.8);
-        persist(); updateUserUI(); closeAvatarPicker(); showToast("Фото установлено!");
+        persist();
+        updateUserUI();
+        closeAvatarPicker();
+        showToast("Фото установлено!");
       };
+      img.onerror = () => showToast("Не удалось загрузить фото", "error");
       img.src = ev.target.result;
     };
+    reader.onerror = () => showToast("Ошибка чтения файла", "error");
     reader.readAsDataURL(file);
+    e.target.value = "";
   }
 
   function getHW(dayIdx, lessonIdx) {
@@ -840,13 +854,18 @@
       customSchedule: APP_DATA.customSchedule,
       customScheduleName: APP_DATA.customScheduleName
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {type: "application/json"});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = "schedule_backup_" + currentUser.login + "_" + Date.now() + ".json";
-    document.body.appendChild(a); a.click();
-    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
-    showToast("Бэкап скачан!");
+    const json = JSON.stringify(payload, null, 2);
+    if (navigator.share) {
+      navigator.share({ title: "Бэкап расписания", text: json }).catch(() => {});
+    } else {
+      const blob = new Blob([json], {type: "application/json"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "schedule_backup_" + currentUser.login + "_" + Date.now() + ".json";
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+    }
+    showToast("Бэкап готов!");
   }
   function importData() {
     if (!currentUser) return;
@@ -912,15 +931,7 @@
     document.body.classList.toggle("light", useLight);
   }
   function applyBg() {
-    const bgs = {
-      default: "linear-gradient(160deg,#091629,#142b49 55%,#0b1729)",
-      space: "linear-gradient(160deg,#0b0b1a,#1a1a3a 55%,#0d0d20)",
-      sunset: "linear-gradient(160deg,#2b102b,#4a1a3a 55%,#1a0a1a)",
-      forest: "linear-gradient(160deg,#0a1f12,#143a22 55%,#07150c)"
-    };
-    if (document.body.classList.contains("light")) return;
-    document.body.style.background = bgs[settings.bg] || bgs.default;
-    document.body.style.backgroundAttachment = "fixed";
+    document.body.style.background = "";
   }
   function applyAccent() {
     let main, light;
@@ -929,19 +940,27 @@
       light = main;
     } else {
       const colors = {
-        blue: { main: "#2868a8", light: "#8fc5ff" },
-        green: { main: "#39c99b", light: "#73F0C0" },
+        blue:   { main: "#2868a8", light: "#8fc5ff" },
+        green:  { main: "#39c99b", light: "#73F0C0" },
         purple: { main: "#9b6bdb", light: "#c7a8ff" },
         orange: { main: "#ff9a4a", light: "#ffc08a" }
       };
       const c = colors[settings.accent] || colors.blue;
       main = c.main; light = c.light;
     }
+    if (document.body.classList.contains("light")) {
+      main = mixWith(main, "#ffffff", 0.25);
+      light = mixWith(light, "#ffffff", 0.35);
+    }
     document.documentElement.style.setProperty("--accent", main);
     document.documentElement.style.setProperty("--accent-light", light);
-    document.querySelectorAll(".day-btn.active").forEach(el => {
-      el.style.background = main; el.style.borderColor = light;
-    });
+  }
+
+  function mixWith(hex, target, amount) {
+    function hexToRgb(h){ h=h.replace("#",""); if(h.length===3) h=h.split("").map(c=>c+c).join(""); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+    function rgbToHex(r,g,b){ return "#"+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,"0")).join(""); }
+    const a = hexToRgb(hex), b = hexToRgb(target);
+    return rgbToHex(a[0]+(b[0]-a[0])*amount, a[1]+(b[1]-a[1])*amount, a[2]+(b[2]-a[2])*amount);
   }
 
   let snowFlakes = [], snowCtx = null, snowCanvas = null;
@@ -960,9 +979,11 @@
     (function draw() {
       if (!settings.snow) { snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height); requestAnimationFrame(draw); return; }
       snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      const snowRGB = getComputedStyle(document.body).getPropertyValue("--snow-rgb").trim() || "255,255,255";
       snowFlakes.forEach(f => {
         snowCtx.beginPath(); snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        snowCtx.fillStyle = "rgba(255,255,255," + f.opacity + ")"; snowCtx.fill();
+        const op = f.opacity * (0.7 + 0.3 * Math.sin(Date.now()/500 + f.x));
+        snowCtx.fillStyle = "rgba(" + snowRGB + "," + op + ")"; snowCtx.fill();
         f.y += f.speed; f.x += f.drift;
         if (f.y > snowCanvas.height) { f.y = -5; f.x = Math.random() * snowCanvas.width; }
         if (f.x > snowCanvas.width) f.x = 0;
@@ -1014,7 +1035,6 @@
   function render() {
     now = new Date();
     weekdayIndex = (now.getDay() + 6) % 7;
-    defaultIndex = weekdayIndex;
     const todaySchedule = days[index];
     $("date-display").textContent = now.toLocaleDateString("ru-RU", {day: "numeric", month: "short"});
     $("clock").textContent = pad2(now.getHours()) + ":" + pad2(now.getMinutes());
@@ -1028,7 +1048,16 @@
       const btn = document.createElement("button");
       btn.className = "day-btn" + (i === index ? " active" : "");
       btn.textContent = d.short;
-      btn.onclick = function() { index = i; render(); };
+      btn.onclick = function() {
+        const dir = i > index ? "switch-left" : "switch-right";
+        index = i;
+        render();
+        const l = $("list");
+        l.classList.remove("switch-left","switch-right");
+        void l.offsetWidth;
+        l.classList.add(dir);
+        setTimeout(() => l.classList.remove(dir), 300);
+      };
       nav.appendChild(btn);
     });
     const list = $("list"); list.innerHTML = "";
@@ -1066,7 +1095,7 @@
     }
     statusEl.className = cls;
     if (state.type === "lesson") {
-      statusEl.style.borderColor = getSubjectColor(state.current.l[0]) + "88";
+      statusEl.style.borderColor = getSubjectColor(state.current.l[0], state.current.l[4]) + "88";
     } else {
       statusEl.style.borderColor = "";
     }
@@ -1087,13 +1116,14 @@
     todaySchedule.lessons.forEach((lesson, i) => {
       const el = document.createElement("div");
       el.className = "lesson";
+      el.style.animationDelay = (i * 0.05) + "s";
       const isCurrent = state.type === "lesson" && state.current && state.current.l[3] === lesson[3];
       const isPast = state.type === "after" || (state.type === "lesson" && state.current && state.current.l[3] !== lesson[3] && state.current.i > i) || (state.type === "break" && state.current.i >= i);
       if (isCurrent) el.classList.add("active");
       else if (isPast) el.classList.add("past");
       else if (state.next && state.next.l[3] === lesson[3]) el.classList.add("next");
       el.setAttribute("data-past", isPast ? "true" : "false");
-      const col = getSubjectColor(lesson[0]);
+      const col = getSubjectColor(lesson[0], lesson[4]);
       el.style.borderLeft = "4px solid " + col;
       if (!isCurrent && !isPast) el.style.background = col + "12";
       const top = document.createElement("div"); top.className = "top";
@@ -1129,13 +1159,19 @@
     if (content._swipeBound) return;
     content._swipeBound = true;
     let startX = 0, startY = 0;
+    const isModalOpen = () =>
+      document.querySelector(".modal.open") ||
+      document.querySelector(".hw-modal.open") ||
+      document.querySelector(".avatar-picker.open");
     content.addEventListener("touchstart", e => {
+      if (isModalOpen()) return;
       startX = e.touches[0].clientX; startY = e.touches[0].clientY;
     }, {passive: true});
     content.addEventListener("touchend", e => {
+      if (isModalOpen()) return;
       const dx = e.changedTouches[0].clientX - startX;
       const dy = e.changedTouches[0].clientY - startY;
-      if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) {
+      if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) {
         if (dx < 0 && index < days.length - 1) { index++; render(); }
         else if (dx > 0 && index > 0) { index--; render(); }
       }
@@ -1231,6 +1267,11 @@
       const u = APP_DATA.users[APP_DATA.currentUser];
       currentUser = { login: APP_DATA.currentUser, firstName: u.firstName, lastName: u.lastName };
       enterApp();
+    }
+    if (window.matchMedia) {
+      window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
+        if (settings.theme === "auto") { applyTheme(); applyAccent(); applyAllSettings(); }
+      });
     }
     setInterval(() => { if ($("app").classList.contains("visible")) render(); }, 30000);
   }
